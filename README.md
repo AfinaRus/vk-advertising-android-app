@@ -1,6 +1,6 @@
 # Mail Android advertising prototype
 
-Static, interactive **Android application** reconstruction from supplied visual references. This is separate from the [mobile web prototype](https://afinarus.github.io/vk-advertising/).
+Static, interactive **Android application** reconstruction from supplied visual references. This is separate from the [mobile web prototype](https://afinarus.github.io/vk-advertising-android-web/).
 
 Open `index.html` or serve this directory as a static website. GitHub Pages serves the repository root from `master`. No build, third-party scripts, remote assets, analytics, backend or account connection is used.
 

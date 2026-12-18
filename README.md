@@ -12,7 +12,7 @@ Screenshots establish the visual appearance, not an exact live ad configuration.
 
 ## Five proposed hypotheses
 
-1. A dismissible targeted mascot in a reserved area above the bottom navigation. An offer sheet opens only on tap. A manually selected mock pet-interest segment controls eligibility. The mascot is hidden during reading, search, composition and navigation outside the inbox. It appears on the first manual inbox scroll and remains visible while scrolling past in-feed ads. Closing it suppresses it for the rest of the demo session. One contact per day/session is the proposed test rule; session reset explicitly starts a new simulated session.
+1. A dismissible targeted mascot floating above the bottom navigation. A half-screen offer opens only on tap. A manually selected mock pet-interest segment controls eligibility. The mascot is hidden during reading, search, composition and navigation outside the inbox. It appears on the first manual inbox scroll and remains visible while scrolling past in-feed ads. Closing it suppresses it for the rest of the demo session. One contact per day/session is the proposed test rule; session reset explicitly starts a new simulated session.
 2. Move the existing second and third in-feed positions without adding a fourth planned slot.
 3. Add a native display at the end of a short list only when other list placements have not served. The short-list fixture simulates that eligibility condition; it excludes the mascot.
 4. Remove the post-send banner. A separately marked additional contact is available on return to the inbox only when the explicit eligibility control allows it. Existing planned slots are not counted again as compensation. There is no claim this change necessarily increases revenue.

@@ -29,7 +29,7 @@
   const folderLabels = {inbox:'Inbox',pending:'pending',sent:'Sent',drafts:'Drafts',spam:'Spam',trash:'Trash',unread:'Unread',flagged:'Flagged'};
   const scenarios = {
     all:'Все пять гипотез доступны в подходящих сценариях: котик, позиции in-feed, конец короткого списка, возврат после отправки и frequency cap. Совместно не показываем котика и рекламу конца короткого списка.',
-    mascot:'Если добавить закрываемого персонажа для подходящего рекламного сегмента, появится новый спецформат. Котик появляется при первой прокрутке «Входящих», в свободной зоне слева снизу. Не перекрывает письма и Compose.',
+    mascot:'При первой прокрутке «Входящих» слева появляется котик. Нажмите на него, чтобы открыть предложение на полэкрана, или закройте крестиком.',
     native:'Если подобрать позиции второй и третьей существующих вставок для глубокого просмотра, можно проверить рост видимых показов. Число существующих слотов сохраняется. Позиции ниже — только параметры макета.',
     short:'Если список короткий и рекламных контактов ещё не было, можно проверить новый native display в конце списка. В этом сценарии первый слот не заполнен; котика и других вставок нет.',
     send:'Если снять баннер после отправки, новый контакт возможен только при возврате во «Входящие» и свободном лимите. Он показан отдельно от трёх уже запланированных вставок. Прирост дохода не предполагается автоматически.',
@@ -162,13 +162,31 @@
   function goInbox(){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';closeDrawer();closeOverlay(false);render();}
   function back(){if(state.view==='confirmation')return returnInbox();if(state.view==='compose'&&returnView==='letter')state.view='letter';else if(state.view==='letter'&&returnView==='search')state.view='search';else{state.view='list';state.query='';state.activeTab='mail';}render();}
   function modal(html,type='offer'){
-    returnFocus=document.activeElement;state.offerOpen=true;$('mascot-dock').hidden=true;$('sheet').innerHTML=html;$('sheet').className='sheet'+(type==='small'?' small':'');$('overlay').hidden=false;$('sheet').setAttribute('tabindex','-1');$('canvas').inert=true;$('bottom-nav').inert=true;$('compose').inert=true;$('app-header').inert=true;$('sheet').focus();
+    returnFocus=document.activeElement;state.offerOpen=true;$('mascot-dock').hidden=true;$('sheet').innerHTML=html;$('sheet').className='sheet'+(type==='small'?' small':type==='pet'?' pet':'');$('overlay').hidden=false;$('sheet').setAttribute('tabindex','-1');$('canvas').inert=true;$('bottom-nav').inert=true;$('compose').inert=true;$('app-header').inert=true;$('sheet').focus();
     if($('dismiss-sheet'))$('dismiss-sheet').onclick=()=>closeOverlay();
   }
   function closeOverlay(restore=true){const wasOpen=!$('overlay').hidden;$('overlay').hidden=true;state.offerOpen=false;['canvas','bottom-nav','compose','app-header'].forEach(id=>$(id).inert=false);if(wasOpen&&restore&&returnFocus?.isConnected)returnFocus.focus();updateCat();}
   function openOffer(key){
     const cat=key==='mascot';if(cat){state.catDismissed=true;status('Контакт с персонажем использован. После закрытия он не вернётся в этой демо-сессии.');}
-    const ad=ads[key];modal(`<button class="sheet-close" id="dismiss-sheet" aria-label="Закрыть предложение">×</button>${cat?'<div class="offer-creative"><img src="assets/cat.svg" alt="Котик"><div class="food-bag">ДомЛап<strong>🐾</strong>для кошек</div></div>':'<div class="half-creative"><h2>Небольшое вдохновение</h2><p>Предложение для вашего дня</p></div>'}<div class="sheet-body"><h2 id="sheet-title">${cat?'Порадуйте своего котика':ad?.title??'Небольшое вдохновение'}</h2><p>${cat?'Подборка корма для питомца. Пример оффера для выбранного демо-сегмента.':ad?.description??'Иллюстративное рекламное предложение.'}</p><button class="primary-button" id="offer">${cat?'Посмотреть предложение':'Перейти'}</button><p class="sheet-result" id="offer-result" hidden>Демонстрационный переход. Покупки, установка и передача данных не выполняются.</p><div class="sheet-label">Реклама · вымышленный рекламодатель · демонстрационный креатив</div></div>`);
+    if (cat) {
+      modal(`
+        <button class="sheet-close" id="dismiss-sheet" aria-label="Закрыть предложение">×</button>
+        <div class="pet-art">
+          <div>ДомЛап<strong>Корм для кошек</strong><b>до −25%</b></div>
+          <img src="assets/cat.svg" alt="">
+        </div>
+        <div class="pet-copy">
+          <small>Реклама · ДомЛап · демо</small>
+          <h2 id="sheet-title">Мяу-акция</h2>
+          <p>Скидки до 25% на влажный корм для кошек</p>
+          <button class="primary-button" id="offer">Выбрать корм</button>
+          <p id="offer-result" hidden role="status">Демонстрационный переход в каталог</p>
+        </div>`, 'pet');
+      returnFocus = inboxList;
+    } else {
+      const ad=ads[key];
+      modal(`<button class="sheet-close" id="dismiss-sheet" aria-label="Закрыть предложение">×</button><div class="half-creative"><h2>Небольшое вдохновение</h2><p>Предложение для вашего дня</p></div><div class="sheet-body"><h2 id="sheet-title">${ad?.title??'Небольшое вдохновение'}</h2><p>${ad?.description??'Иллюстративное рекламное предложение.'}</p><button class="primary-button" id="offer">Перейти</button><p class="sheet-result" id="offer-result" hidden>Демонстрационный переход. Покупки, установка и передача данных не выполняются.</p><div class="sheet-label">Реклама · вымышленный рекламодатель · демонстрационный креатив</div></div>`);
+    }
     $('offer').onclick=()=>{$('offer-result').hidden=false;$('offer').textContent='Переход смоделирован';};
   }
   function openAdInfo(key){modal(`<button class="sheet-close" id="dismiss-sheet" aria-label="Закрыть информацию">×</button><h2 id="sheet-title">Об этом объявлении</h2><p>Это вымышленная реклама в интерактивном макете. Реального рекламодателя и сбора данных нет.</p><button class="primary-button" id="hide-ad">Скрыть объявление</button>`,'small');$('hide-ad').onclick=()=>{state.closed.add(key);closeOverlay(false);render(true);};}

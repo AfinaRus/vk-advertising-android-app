@@ -29,7 +29,7 @@
   const folderLabels = {inbox:'Inbox',pending:'pending',sent:'Sent',drafts:'Drafts',spam:'Spam',trash:'Trash',unread:'Unread',flagged:'Flagged'};
   const scenarios = {
     all:'Все пять гипотез доступны в подходящих сценариях: котик, позиции in-feed, конец короткого списка, возврат после отправки и frequency cap. Совместно не показываем котика и рекламу конца короткого списка.',
-    mascot:'Если добавить закрываемого персонажа для подходящего рекламного сегмента, появится новый спецформат. Котик показывается во «Входящих», в свободной зоне слева снизу. Не перекрывает письма и Compose.',
+    mascot:'Если добавить закрываемого персонажа для подходящего рекламного сегмента, появится новый спецформат. Котик появляется при первой прокрутке «Входящих», в свободной зоне слева снизу. Не перекрывает письма и Compose.',
     native:'Если подобрать позиции второй и третьей существующих вставок для глубокого просмотра, можно проверить рост видимых показов. Число существующих слотов сохраняется. Позиции ниже — только параметры макета.',
     short:'Если список короткий и рекламных контактов ещё не было, можно проверить новый native display в конце списка. В этом сценарии первый слот не заполнен; котика и других вставок нет.',
     send:'Если снять баннер после отправки, новый контакт возможен только при возврате во «Входящие» и свободном лимите. Он показан отдельно от трёх уже запланированных вставок. Прирост дохода не предполагается автоматически.',
@@ -59,7 +59,7 @@
     'send-return':{title:'Идеи после ваших дел',description:'Дополнительный допустимый контакт после возврата в список. Демонстрационное предложение.',cta:'Перейти',initial:'Д',kind:'home'},
   };
   const params = new URLSearchParams(location.search);
-  const state = {scenario:scenarios[params.get('scenario')]?params.get('scenario'):'all',variant:params.get('variant')==='before'?'before':'after',segment:'pets',short:false,incremental:true,visit:'repeat',folder:'inbox',view:'list',query:'',catDismissed:false,catPaused:false,offerOpen:false,closed:new Set(),sendExtra:false,sentCount:0,cloudCollapsed:false,autoUpload:false,activeTab:'mail'};
+  const state = {scenario:scenarios[params.get('scenario')]?params.get('scenario'):'all',variant:params.get('variant')==='before'?'before':'after',segment:'pets',short:false,incremental:true,visit:'repeat',folder:'inbox',view:'list',query:'',catRevealed:false,catDismissed:false,catPaused:false,offerOpen:false,closed:new Set(),sendExtra:false,sentCount:0,cloudCollapsed:false,autoUpload:false,activeTab:'mail'};
   let returnFocus=null, lastLetter=null, returnView='list';
   state.sentMessages=[];
   const proposed = () => state.variant==='after';
@@ -132,16 +132,32 @@
     if($('filter'))$('filter').onclick=openFilters;
     if($('header-send'))$('header-send').onclick=()=>{$('compose-form').requestSubmit();};
     if($('delete-letter'))$('delete-letter').onclick=()=>{back();toast('Демо-письмо удалено');};
-    bindAds();renderNav();updateCat();list.scrollTop=top;
+    bindAds();renderNav();updateCat();positionList(top);
   }
   function renderNav(){const navs=[['mail','mail','Mail'],['cloud','cloud','Cloud'],['highlights','bolt','Highlights'],['services','grid','Services'],['account','account','Account']];$('bottom-nav').innerHTML=navs.map(([id,ico,label])=>`<button class="nav-item${state.activeTab===id?' active':''}" data-tab="${id}"${state.activeTab===id?' aria-current="page"':''}>${ico==='account'?'<span class="account-avatar">🎓</span>':icon(ico)}<span>${label}</span></button>`).join('');document.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>{if(button.dataset.tab==='mail')goInbox();else{state.activeTab=button.dataset.tab;state.view='section';render();}});}
   function eligibleCat(){return proposed()&&active('mascot')&&state.segment==='pets'&&!short()&&state.view==='list'&&state.folder==='inbox'&&!state.catDismissed&&!state.catPaused&&!state.offerOpen;}
   function updateCat(){
-    $('mascot-dock').hidden=!eligibleCat();
+    $('mascot-dock').hidden = !state.catRevealed || !eligibleCat();
   }
+
+  const inboxList = $('mail-scroll');
+  let initialScrollTop = 0;
+
+  function positionList(top) {
+    inboxList.scrollTop = top;
+    // Ignore the queued scroll event from positioning the demo.
+    initialScrollTop = inboxList.scrollTop;
+  }
+
+  inboxList.addEventListener('scroll', () => {
+    if (state.catRevealed || !eligibleCat() || !$('drawer').hidden) return;
+    if (Math.abs(inboxList.scrollTop - initialScrollTop) < 1) return;
+    state.catRevealed = true;
+    updateCat();
+  }, { passive: true });
   function openCompose(){returnView=state.view;state.view='compose';state.sendExtra=false;closeOverlay(false);render();}
   function sendMail(){if(!$('compose-form').reportValidity())return;state.sentCount++;state.sentMessages.unshift({id:`demo-sent-${state.sentCount}`,sender:'Вы · демо',subject:$('subject').value,snippet:$('message').value,initial:'В',color:'#5697ef',unread:false,date:'Сегодня'});state.view='confirmation';state.activeTab='mail';state.catPaused=true;render();status('Отправка смоделирована. Письмо доступно в Sent только в этой вкладке. Экран подтверждения и место баннера показаны схематично.');}
-  function returnInbox(){state.folder='inbox';state.activeTab='mail';state.view='list';state.query='';state.sendExtra=proposed()&&active('send')&&state.incremental&&!short();render();if(state.sendExtra){requestAnimationFrame(()=>{$('mail-scroll').scrollTop=firstMailTop();status('Новый контакт при возврате показан отдельно от трёх плановых вставок. Его можно отключить переключателем допустимости.');});}else status(proposed()&&active('send')?'Возврат без нового рекламного контакта: лимит или условие не позволяет показ.':'Показан исходный вариант с рекламой после отправки.');}
+  function returnInbox(){state.folder='inbox';state.activeTab='mail';state.view='list';state.query='';state.sendExtra=proposed()&&active('send')&&state.incremental&&!short();render();if(state.sendExtra){requestAnimationFrame(()=>{positionList(firstMailTop());status('Новый контакт при возврате показан отдельно от трёх плановых вставок. Его можно отключить переключателем допустимости.');});}else status(proposed()&&active('send')?'Возврат без нового рекламного контакта: лимит или условие не позволяет показ.':'Показан исходный вариант с рекламой после отправки.');}
   function firstMailTop(){return $('mail-scroll').querySelector('[data-message]')?.offsetTop??0;}
   function goInbox(){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';closeDrawer();closeOverlay(false);render();}
   function back(){if(state.view==='confirmation')return returnInbox();if(state.view==='compose'&&returnView==='letter')state.view='letter';else if(state.view==='letter'&&returnView==='search')state.view='search';else{state.view='list';state.query='';state.activeTab='mail';}render();}
@@ -170,7 +186,7 @@
   function closeDrawer(){$('drawer').hidden=true;['canvas','app-header','compose','bottom-nav'].forEach(id=>$(id).inert=false);updateCat();}
   function openFilters(){modal(`<button class="sheet-close" id="dismiss-sheet" aria-label="Закрыть фильтры">×</button><h2 id="sheet-title">Фильтры</h2><div class="filter-panel"><button data-filter="inbox">Все письма</button><button data-filter="unread">Непрочитанные</button><button data-filter="flagged">Отмеченные</button></div>`,'small');document.querySelectorAll('[data-filter]').forEach(button=>button.onclick=()=>{state.folder=button.dataset.filter;closeOverlay(false);render();});}
   function toast(text){$('phone').querySelector('.toast')?.remove();const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.textContent=text;$('phone').append(el);setTimeout(()=>el.remove(),2500);}
-  function jumpTo(slot){closeMobileSettings();state.view='list';state.folder='inbox';state.activeTab='mail';state.short=false;if(state.scenario==='short')state.scenario='all';render();requestAnimationFrame(()=>{const ad=$('mail-scroll').querySelector(`[data-slot="${slot}"]`);if(ad)$('mail-scroll').scrollTop=Math.max(0,ad.offsetTop-60);});}
+  function jumpTo(slot){closeMobileSettings();state.view='list';state.folder='inbox';state.activeTab='mail';state.short=false;if(state.scenario==='short')state.scenario='all';render();requestAnimationFrame(()=>{const ad=$('mail-scroll').querySelector(`[data-slot="${slot}"]`);if(ad)positionList(Math.max(0,ad.offsetTop-60));});}
   function closeMobileSettings(){document.querySelector('.lab').classList.remove('settings-open');$('settings-toggle').setAttribute('aria-expanded','false');}
   function demonstrate(){
     closeMobileSettings();
@@ -178,10 +194,10 @@
     if(state.scenario==='send'){openCompose();status('Нажмите «Отправить», затем вернитесь во «Входящие». Все поля уже вымышленные.');return;}
     if(state.scenario==='native'){jumpTo('native-2');return;}
     state.view='list';state.folder='inbox';state.activeTab='mail';render();
-    requestAnimationFrame(()=>{if(short())$('mail-scroll').scrollTop=$('mail-scroll').scrollHeight;else $('mail-scroll').scrollTop=firstMailTop();});
-    if(active('mascot'))status(!proposed()?'В исходной сетке персонажа нет.':state.segment==='none'?'Нет подходящей кампании: персонаж не показывается.':state.catDismissed?'Контакт уже закрыт или использован. Для новой демо-сессии нажмите «Сбросить демо».':eligibleCat()?'Котик остаётся на экране при прокрутке, в том числе рядом с рекламными вставками.':'');
+    requestAnimationFrame(()=>{if(short())positionList(inboxList.scrollHeight);else positionList(firstMailTop());});
+    if(active('mascot'))status(!proposed()?'В исходной сетке персонажа нет.':state.segment==='none'?'Нет подходящей кампании: персонаж не показывается.':state.catDismissed?'Контакт уже закрыт или использован. Для новой демо-сессии нажмите «Сбросить демо».':eligibleCat()?'При первой прокрутке котик появляется снизу и остаётся видимым рядом с рекламными вставками.':'');
   }
-  function reset(newScenario=false){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';state.closed.clear();state.catDismissed=false;state.catPaused=false;state.sendExtra=false;state.offerOpen=false;closeOverlay(false);closeDrawer();setControls();render();updateURL();status('Новая демо-сессия. Данные не сохраняются после перезагрузки.');if(!newScenario)demonstrate();}
+  function reset(newScenario=false){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';state.closed.clear();state.catRevealed=false;state.catDismissed=false;state.catPaused=false;state.sendExtra=false;state.offerOpen=false;closeOverlay(false);closeDrawer();setControls();render();updateURL();status('Новая демо-сессия. Данные не сохраняются после перезагрузки.');if(!newScenario)demonstrate();}
   $('compose').onclick=openCompose;$('compose-icon').innerHTML=icon('compose');
   $('mascot').onclick=()=>openOffer('mascot');$('dismiss-cat').onclick=()=>{state.catDismissed=true;updateCat();status('Персонаж закрыт и больше не появится в этой демо-сессии.');};
   $('scrim').onclick=()=>closeOverlay();

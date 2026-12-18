@@ -60,7 +60,7 @@
   };
   const params = new URLSearchParams(location.search);
   const state = {scenario:scenarios[params.get('scenario')]?params.get('scenario'):'all',variant:params.get('variant')==='before'?'before':'after',segment:'pets',short:false,incremental:true,visit:'repeat',folder:'inbox',view:'list',query:'',catDismissed:false,catPaused:false,offerOpen:false,closed:new Set(),sendExtra:false,sentCount:0,cloudCollapsed:false,autoUpload:false,activeTab:'mail'};
-  let observer=null, returnFocus=null, lastLetter=null, returnView='list', catShownOnce=false;
+  let returnFocus=null, lastLetter=null, returnView='list';
   state.sentMessages=[];
   const proposed = () => state.variant==='after';
   const active = name => state.scenario==='all'||state.scenario===name;
@@ -92,9 +92,9 @@
     document.querySelectorAll('.ad-more').forEach(button=>button.onclick=()=>openAdInfo(button.dataset.ad));
   }
   function render(preserve=false){
-    const top=preserve?$('mail-scroll').scrollTop:0;if(observer)observer.disconnect();
+    const top=preserve?$('mail-scroll').scrollTop:0;
     $('app-header').innerHTML=header();$('send-placement').hidden=true;$('send-placement').innerHTML='';
-    $('mascot-dock').hidden=true;$('compose').hidden=!['list','search','letter'].includes(state.view);
+    $('compose').hidden=!['list','search','letter'].includes(state.view);
     $('bottom-nav').hidden=state.view==='compose';$('compose').style.bottom=state.view==='compose'?'28px':'';
     $('phone').style.setProperty('--nav',state.view==='compose'?'0px':'64px');
     const list=$('mail-scroll');
@@ -132,16 +132,12 @@
     if($('filter'))$('filter').onclick=openFilters;
     if($('header-send'))$('header-send').onclick=()=>{$('compose-form').requestSubmit();};
     if($('delete-letter'))$('delete-letter').onclick=()=>{back();toast('Демо-письмо удалено');};
-    bindAds();renderNav();list.scrollTop=top;updateCat();
+    bindAds();renderNav();updateCat();list.scrollTop=top;
   }
   function renderNav(){const navs=[['mail','mail','Mail'],['cloud','cloud','Cloud'],['highlights','bolt','Highlights'],['services','grid','Services'],['account','account','Account']];$('bottom-nav').innerHTML=navs.map(([id,ico,label])=>`<button class="nav-item${state.activeTab===id?' active':''}" data-tab="${id}"${state.activeTab===id?' aria-current="page"':''}>${ico==='account'?'<span class="account-avatar">🎓</span>':icon(ico)}<span>${label}</span></button>`).join('');document.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>{if(button.dataset.tab==='mail')goInbox();else{state.activeTab=button.dataset.tab;state.view='section';render();}});}
   function eligibleCat(){return proposed()&&active('mascot')&&state.segment==='pets'&&!short()&&state.view==='list'&&state.folder==='inbox'&&!state.catDismissed&&!state.catPaused&&!state.offerOpen;}
   function updateCat(){
-    if(observer)observer.disconnect();
-    const can=eligibleCat();$('mascot-dock').hidden=!can;
-    if(!can)return;
-    function checkVisibility(){if(!eligibleCat())return;const root=$('mail-scroll').getBoundingClientRect();const visible=[...$('mail-scroll').querySelectorAll('[data-slot]')].some(ad=>{const box=ad.getBoundingClientRect();return box.bottom>root.top+4&&box.top<root.bottom-4;});$('mascot-dock').classList.toggle('quiet',visible);if(!visible)catShownOnce=true;}
-    observer=new IntersectionObserver(checkVisibility,{root:$('mail-scroll'),threshold:[0,.01,1]});$('mail-scroll').querySelectorAll('[data-slot]').forEach(ad=>observer.observe(ad));requestAnimationFrame(checkVisibility);
+    $('mascot-dock').hidden=!eligibleCat();
   }
   function openCompose(){returnView=state.view;state.view='compose';state.sendExtra=false;closeOverlay(false);render();}
   function sendMail(){if(!$('compose-form').reportValidity())return;state.sentCount++;state.sentMessages.unshift({id:`demo-sent-${state.sentCount}`,sender:'Вы · демо',subject:$('subject').value,snippet:$('message').value,initial:'В',color:'#5697ef',unread:false,date:'Сегодня'});state.view='confirmation';state.activeTab='mail';state.catPaused=true;render();status('Отправка смоделирована. Письмо доступно в Sent только в этой вкладке. Экран подтверждения и место баннера показаны схематично.');}
@@ -182,10 +178,10 @@
     if(state.scenario==='send'){openCompose();status('Нажмите «Отправить», затем вернитесь во «Входящие». Все поля уже вымышленные.');return;}
     if(state.scenario==='native'){jumpTo('native-2');return;}
     state.view='list';state.folder='inbox';state.activeTab='mail';render();
-    requestAnimationFrame(()=>{if(short())$('mail-scroll').scrollTop=$('mail-scroll').scrollHeight;else $('mail-scroll').scrollTop=firstMailTop();updateCat();});
-    if(active('mascot'))status(!proposed()?'В исходной сетке персонажа нет.':state.segment==='none'?'Нет подходящей кампании: персонаж не показывается.':state.catDismissed?'Контакт уже закрыт или использован. Для новой демо-сессии нажмите «Сбросить демо».':'Персонаж появляется, когда во видимой области нет другой рекламы.');
+    requestAnimationFrame(()=>{if(short())$('mail-scroll').scrollTop=$('mail-scroll').scrollHeight;else $('mail-scroll').scrollTop=firstMailTop();});
+    if(active('mascot'))status(!proposed()?'В исходной сетке персонажа нет.':state.segment==='none'?'Нет подходящей кампании: персонаж не показывается.':state.catDismissed?'Контакт уже закрыт или использован. Для новой демо-сессии нажмите «Сбросить демо».':eligibleCat()?'Котик остаётся на экране при прокрутке, в том числе рядом с рекламными вставками.':'');
   }
-  function reset(newScenario=false){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';state.closed.clear();state.catDismissed=false;state.catPaused=false;state.sendExtra=false;state.offerOpen=false;catShownOnce=false;closeOverlay(false);closeDrawer();setControls();render();updateURL();status('Новая демо-сессия. Данные не сохраняются после перезагрузки.');if(!newScenario)demonstrate();}
+  function reset(newScenario=false){state.view='list';state.folder='inbox';state.query='';state.activeTab='mail';state.closed.clear();state.catDismissed=false;state.catPaused=false;state.sendExtra=false;state.offerOpen=false;closeOverlay(false);closeDrawer();setControls();render();updateURL();status('Новая демо-сессия. Данные не сохраняются после перезагрузки.');if(!newScenario)demonstrate();}
   $('compose').onclick=openCompose;$('compose-icon').innerHTML=icon('compose');
   $('mascot').onclick=()=>openOffer('mascot');$('dismiss-cat').onclick=()=>{state.catDismissed=true;updateCat();status('Персонаж закрыт и больше не появится в этой демо-сессии.');};
   $('scrim').onclick=()=>closeOverlay();
